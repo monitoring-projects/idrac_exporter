@@ -52,6 +52,7 @@ func main() {
 	}
 
 	http.HandleFunc("/discover", discoverHandler)
+	http.HandleFunc("/cluster", clusterHandler)
 	http.HandleFunc("/metrics", metricsHandler)
 	http.HandleFunc("/health", healthHandler)
 	http.HandleFunc("/reload", reloadHandler)

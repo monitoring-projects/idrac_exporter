@@ -2,6 +2,7 @@ package main
 
 import (
 	"compress/gzip"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -66,6 +67,37 @@ func resetHandler(rsp http.ResponseWriter, req *http.Request) {
 func discoverHandler(rsp http.ResponseWriter, req *http.Request) {
 	rsp.Header().Set(contentTypeHeader, "application/json")
 	fmt.Fprint(rsp, config.GetDiscover())
+}
+
+// clusterHandler returns a full JSON tree describing the state (including
+// health) of every discovered target and component, similar in spirit to
+// /discover but with the fully expanded state tree rather than just a list
+// of targets. Optionally accepts a single "target" query parameter to
+// return the state of one host only.
+func clusterHandler(rsp http.ResponseWriter, req *http.Request) {
+	rsp.Header().Set(contentTypeHeader, "application/json")
+
+	target := req.URL.Query().Get("target")
+	enc := json.NewEncoder(rsp)
+	enc.SetIndent("", "  ")
+
+	if target != "" {
+		auth := req.URL.Query().Get("auth")
+		log.Debug("Handling cluster request from %s for host %s", req.Host, target)
+		hs := collector.BuildHostState(target, auth)
+		if err := enc.Encode(hs); err != nil {
+			log.Error("Failed to encode cluster response: %v", err)
+			http.Error(rsp, err.Error(), http.StatusInternalServerError)
+		}
+		return
+	}
+
+	log.Debug("Handling cluster request from %s for all targets", req.Host)
+	cs := collector.GetClusterState()
+	if err := enc.Encode(cs); err != nil {
+		log.Error("Failed to encode cluster response: %v", err)
+		http.Error(rsp, err.Error(), http.StatusInternalServerError)
+	}
 }
 
 func metricsHandler(rsp http.ResponseWriter, req *http.Request) {
